@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h3 mb-4">Create New Teaching Program</h1>
+    
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Program Name</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="program_type" class="form-label">Program Type</label>
+                            <select class="form-control" id="program_type" name="program_type" required>
+                                <option value="sunday_school">Sunday School</option>
+                                <option value="youth">Youth Ministry</option>
+                                <option value="children">Children's Ministry</option>
+                                <option value="bible_study">Bible Study</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="age_group" class="form-label">Age Group</label>
+                            <input type="text" class="form-control" id="age_group" name="age_group" placeholder="e.g., 3-5 years">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="schedule" class="form-label">Schedule</label>
+                            <input type="text" class="form-control" id="schedule" name="schedule" placeholder="e.g., Every Sunday 9:00 AM">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="location" class="form-label">Location</label>
+                            <input type="text" class="form-control" id="location" name="location">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="coordinator_search" class="form-label">Program Coordinator</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="coordinator_search" placeholder="Search coordinator by name or email..." autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" onclick="searchCoordinator()">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                            <div id="coordinator_results" class="member-results mt-2"></div>
+                            <input type="hidden" name="coordinator_id" id="coordinator_id" required>
+                            <div id="selected_coordinator" class="selected-member mt-2"></div>
+                        </div>
+                        
+                        <div class="text-end">
+                            <a href="{{ url_for('teaching_programs') }}" class="btn btn-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Create Program</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Program Types</h5>
+                    <ul class="list-group">
+                        <li class="list-group-item">
+                            <h6>Sunday School</h6>
+                            <small class="text-muted">Biblical education for all age groups</small>
+                        </li>
+                        <li class="list-group-item">
+                            <h6>Youth Ministry</h6>
+                            <small class="text-muted">Programs for teenagers and young adults</small>
+                        </li>
+                        <li class="list-group-item">
+                            <h6>Children's Ministry</h6>
+                            <small class="text-muted">Activities and lessons for children</small>
+                        </li>
+                        <li class="list-group-item">
+                            <h6>Bible Study</h6>
+                            <small class="text-muted">In-depth scripture study groups</small>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.member-results {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    display: none;
+    background: white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    z-index: 1000;
+    position: absolute;
+    width: calc(100% - 42px);
+}
+
+.member-result-item {
+    padding: 0.75rem;
+    cursor: pointer;
+    border-bottom: 1px solid #dee2e6;
+    transition: background-color 0.2s;
+}
+
+.member-result-item:hover {
+    background-color: #f8f9fa;
+}
+
+.member-result-item:last-child {
+    border-bottom: none;
+}
+
+.selected-member {
+    padding: 0.75rem;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    margin-top: 0.5rem;
+    display: none;
+}
+
+.badge {
+    font-size: 0.75rem;
+    padding: 0.25em 0.5em;
+}
+</style>
+
+<script>
+function searchCoordinator() {
+    const searchInput = document.getElementById('coordinator_search').value;
+    const resultsDiv = document.getElementById('coordinator_results');
+    
+    if (searchInput.length < 2) {
+        resultsDiv.style.display = 'none';
+        return;
+    }
+    
+    resultsDiv.style.display = 'block';
+    resultsDiv.innerHTML = '<div class="p-2">Searching...</div>';
+    
+    // Make AJAX call to search members
+    fetch(`/api/search_members?q=${encodeURIComponent(searchInput)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.length === 0) {
+                resultsDiv.innerHTML = '<div class="p-2 text-muted">No members found</div>';
+                return;
+            }
+            
+            resultsDiv.innerHTML = data.map(member => `
+                <div class="member-result-item" onclick="selectCoordinator(${member.id}, '${member.first_name}', '${member.last_name}', '${member.email}')">
+                    <strong>${member.first_name} ${member.last_name}</strong><br>
+                    <small class="text-muted">${member.email}</small>
+                </div>
+            `).join('');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            resultsDiv.innerHTML = '<div class="p-2 text-danger">Error searching members</div>';
+        });
+}
+
+function selectCoordinator(id, firstName, lastName, email) {
+    document.getElementById('coordinator_id').value = id;
+    document.getElementById('coordinator_search').value = `${firstName} ${lastName}`;
+    document.getElementById('coordinator_results').style.display = 'none';
+    
+    const selectedDiv = document.getElementById('selected_coordinator');
+    selectedDiv.style.display = 'block';
+    selectedDiv.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <strong>${firstName} ${lastName}</strong><br>
+                <small class="text-muted">${email}</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-link text-danger" onclick="clearCoordinator()">
+                <i class="fas fa-times"></i> Clear
+            </button>
+        </div>
+    `;
+}
+
+function clearCoordinator() {
+    document.getElementById('coordinator_id').value = '';
+    document.getElementById('coordinator_search').value = '';
+    document.getElementById('selected_coordinator').style.display = 'none';
+}
+
+// Add debounce to search
+let searchTimeout = null;
+const searchInput = document.getElementById('coordinator_search');
+searchInput.addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => searchCoordinator(), 300);
+});
+
+// Close results when clicking outside
+document.addEventListener('click', function(event) {
+    if (!event.target.closest('.member-results') && !event.target.closest('input') && !event.target.closest('button')) {
+        document.getElementById('coordinator_results').style.display = 'none';
+    }
+});
+</script>
+{% endblock %} 

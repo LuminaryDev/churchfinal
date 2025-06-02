@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h3 mb-4">Create Teaching Event</h1>
+    
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="program_id" class="form-label">Program</label>
+                            <select class="form-control" id="program_id" name="program_id" required>
+                                <option value="">Select Program</option>
+                                {% for program in programs %}
+                                <option value="{{ program.id }}">{{ program.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="title" class="form-label">Event Title</label>
+                            <input type="text" class="form-control" id="title" name="title" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="event_type" class="form-label">Event Type</label>
+                            <select class="form-control" id="event_type" name="event_type" required>
+                                <option value="">Select Type</option>
+                                <option value="class">Class</option>
+                                <option value="activity">Activity</option>
+                                <option value="field_trip">Field Trip</option>
+                                <option value="competition">Competition</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="date" class="form-label">Date</label>
+                            <input type="date" class="form-control" id="date" name="date" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="time" class="form-label">Time</label>
+                            <input type="time" class="form-control" id="time" name="time">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="location" class="form-label">Location</label>
+                            <input type="text" class="form-control" id="location" name="location">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="coordinator_search" class="form-label">Event Coordinator</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="coordinator_search" 
+                                       placeholder="Search coordinator by name or email..." autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" onclick="searchCoordinator()">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                            <div id="coordinator_results" class="member-results mt-2"></div>
+                            <input type="hidden" name="coordinator_id" id="coordinator_id">
+                            <div id="selected_coordinator" class="selected-member mt-2"></div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="max_participants" class="form-label">Maximum Participants</label>
+                            <input type="number" class="form-control" id="max_participants" name="max_participants" min="1">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="requirements" class="form-label">Requirements</label>
+                            <textarea class="form-control" id="requirements" name="requirements" rows="3" 
+                                    placeholder="List any requirements or materials needed"></textarea>
+                        </div>
+                        
+                        <div class="text-end">
+                            <a href="{{ url_for('teaching_events') }}" class="btn btn-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Create Event</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Event Guidelines</h5>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            Provide clear and descriptive event title
+                        </li>
+                        <li class="list-group-item">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            Include all necessary details in description
+                        </li>
+                        <li class="list-group-item">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            Specify location and time accurately
+                        </li>
+                        <li class="list-group-item">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            List any special requirements or materials
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.member-results {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    display: none;
+    background: white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    z-index: 1000;
+    position: absolute;
+    width: calc(100% - 42px);
+}
+
+.member-result-item {
+    padding: 0.75rem;
+    cursor: pointer;
+    border-bottom: 1px solid #dee2e6;
+    transition: background-color 0.2s;
+}
+
+.member-result-item:hover {
+    background-color: #f8f9fa;
+}
+
+.member-result-item:last-child {
+    border-bottom: none;
+}
+
+.selected-member {
+    padding: 0.75rem;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    margin-top: 0.5rem;
+    display: none;
+}
+</style>
+
+<script>
+function searchCoordinator() {
+    const searchInput = document.getElementById('coordinator_search').value;
+    const resultsDiv = document.getElementById('coordinator_results');
+    
+    if (searchInput.length < 2) {
+        resultsDiv.style.display = 'none';
+        return;
+    }
+    
+    resultsDiv.style.display = 'block';
+    resultsDiv.innerHTML = '<div class="p-2">Searching...</div>';
+    
+    fetch(`/api/search_members?q=${encodeURIComponent(searchInput)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.length === 0) {
+                resultsDiv.innerHTML = '<div class="p-2 text-muted">No members found</div>';
+                return;
+            }
+            
+            resultsDiv.innerHTML = data.map(member => `
+                <div class="member-result-item" onclick="selectCoordinator(${member.id}, '${member.first_name}', '${member.last_name}', '${member.email}', '${member.phone || ''}')">
+                    <strong>${member.first_name} ${member.last_name}</strong><br>
+                    <small class="text-muted">${member.email}${member.phone ? ` • ${member.phone}` : ''}</small>
+                </div>
+            `).join('');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            resultsDiv.innerHTML = '<div class="p-2 text-danger">Error searching members</div>';
+        });
+}
+
+function selectCoordinator(id, firstName, lastName, email, phone) {
+    document.getElementById('coordinator_id').value = id;
+    document.getElementById('coordinator_search').value = `${firstName} ${lastName}`;
+    document.getElementById('coordinator_results').style.display = 'none';
+    
+    const selectedDiv = document.getElementById('selected_coordinator');
+    selectedDiv.style.display = 'block';
+    selectedDiv.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <strong>${firstName} ${lastName}</strong><br>
+                <small class="text-muted">${email}${phone ? ` • ${phone}` : ''}</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-link text-danger" onclick="clearCoordinator()">
+                <i class="fas fa-times"></i> Clear
+            </button>
+        </div>
+    `;
+}
+
+function clearCoordinator() {
+    document.getElementById('coordinator_id').value = '';
+    document.getElementById('coordinator_search').value = '';
+    document.getElementById('selected_coordinator').style.display = 'none';
+}
+
+// Add debounce to coordinator search
+let coordinatorSearchTimeout = null;
+
+document.getElementById('coordinator_search').addEventListener('input', (e) => {
+    clearTimeout(coordinatorSearchTimeout);
+    coordinatorSearchTimeout = setTimeout(() => searchCoordinator(), 300);
+});
+
+// Close results when clicking outside
+document.addEventListener('click', function(event) {
+    if (!event.target.closest('.member-results') && !event.target.closest('input') && !event.target.closest('button')) {
+        document.getElementById('coordinator_results').style.display = 'none';
+    }
+});
+
+// Update program info when program is selected
+document.getElementById('program_id').addEventListener('change', function() {
+    const selectedOption = this.options[this.selectedIndex];
+    const programInfo = document.getElementById('program-info');
+    
+    if (!this.value) {
+        programInfo.innerHTML = '<p class="text-muted">Select a program to view details</p>';
+        return;
+    }
+});
+</script>
+{% endblock %} 

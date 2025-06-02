@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h3 mb-4">Assign Teacher to Program</h1>
+    
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="program_id" class="form-label">Program</label>
+                            <select class="form-control" id="program_id" name="program_id" required>
+                                <option value="">Select Program</option>
+                                {% for program in programs %}
+                                <option value="{{ program.id }}">{{ program.name }} ({{ program.program_type|replace('_', ' ')|title }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="teacher_search" class="form-label">Teacher</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="teacher_search" placeholder="Search teacher by name or email..." autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" onclick="searchTeacher()">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                            <div id="teacher_results" class="member-results mt-2"></div>
+                            <input type="hidden" name="teacher_id" id="teacher_id" required>
+                            <div id="selected_teacher" class="selected-member mt-2"></div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="role" class="form-label">Role</label>
+                            <select class="form-control" id="role" name="role" required>
+                                <option value="lead_teacher">Lead Teacher</option>
+                                <option value="assistant">Assistant Teacher</option>
+                                <option value="volunteer">Volunteer</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="start_date" class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="start_date" name="start_date" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="end_date" class="form-label">End Date (Optional)</label>
+                            <input type="date" class="form-control" id="end_date" name="end_date">
+                            <small class="text-muted">Leave blank for indefinite assignment</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="3"></textarea>
+                        </div>
+                        
+                        <div class="text-end">
+                            <a href="{{ url_for('teaching_teachers') }}" class="btn btn-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Assign Teacher</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Teaching Roles</h5>
+                    <ul class="list-group">
+                        <li class="list-group-item">
+                            <h6>Lead Teacher</h6>
+                            <small class="text-muted">Primary instructor responsible for curriculum and class management</small>
+                        </li>
+                        <li class="list-group-item">
+                            <h6>Assistant Teacher</h6>
+                            <small class="text-muted">Supports lead teacher and helps with class activities</small>
+                        </li>
+                        <li class="list-group-item">
+                            <h6>Volunteer</h6>
+                            <small class="text-muted">Helps with specific activities or events as needed</small>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.member-results {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    display: none;
+    background: white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    z-index: 1000;
+    position: absolute;
+    width: calc(100% - 42px);
+}
+
+.member-result-item {
+    padding: 0.75rem;
+    cursor: pointer;
+    border-bottom: 1px solid #dee2e6;
+    transition: background-color 0.2s;
+}
+
+.member-result-item:hover {
+    background-color: #f8f9fa;
+}
+
+.member-result-item:last-child {
+    border-bottom: none;
+}
+
+.selected-member {
+    padding: 0.75rem;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    margin-top: 0.5rem;
+    display: none;
+}
+
+.badge {
+    font-size: 0.75rem;
+    padding: 0.25em 0.5em;
+}
+</style>
+
+<script>
+function searchTeacher() {
+    const searchInput = document.getElementById('teacher_search').value;
+    const resultsDiv = document.getElementById('teacher_results');
+    
+    if (searchInput.length < 2) {
+        resultsDiv.style.display = 'none';
+        return;
+    }
+    
+    resultsDiv.style.display = 'block';
+    resultsDiv.innerHTML = '<div class="p-2">Searching...</div>';
+    
+    // Make AJAX call to search members
+    fetch(`/api/search_members?q=${encodeURIComponent(searchInput)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.length === 0) {
+                resultsDiv.innerHTML = '<div class="p-2 text-muted">No members found</div>';
+                return;
+            }
+            
+            resultsDiv.innerHTML = data.map(member => `
+                <div class="member-result-item" onclick="selectTeacher(${member.id}, '${member.first_name}', '${member.last_name}', '${member.email}')">
+                    <strong>${member.first_name} ${member.last_name}</strong><br>
+                    <small class="text-muted">${member.email}</small>
+                </div>
+            `).join('');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            resultsDiv.innerHTML = '<div class="p-2 text-danger">Error searching members</div>';
+        });
+}
+
+function selectTeacher(id, firstName, lastName, email) {
+    document.getElementById('teacher_id').value = id;
+    document.getElementById('teacher_search').value = `${firstName} ${lastName}`;
+    document.getElementById('teacher_results').style.display = 'none';
+    
+    const selectedDiv = document.getElementById('selected_teacher');
+    selectedDiv.style.display = 'block';
+    selectedDiv.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <strong>${firstName} ${lastName}</strong><br>
+                <small class="text-muted">${email}</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-link text-danger" onclick="clearTeacher()">
+                <i class="fas fa-times"></i> Clear
+            </button>
+        </div>
+    `;
+}
+
+function clearTeacher() {
+    document.getElementById('teacher_id').value = '';
+    document.getElementById('teacher_search').value = '';
+    document.getElementById('selected_teacher').style.display = 'none';
+}
+
+// Add debounce to search
+let searchTimeout = null;
+const searchInput = document.getElementById('teacher_search');
+searchInput.addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => searchTeacher(), 300);
+});
+
+// Close results when clicking outside
+document.addEventListener('click', function(event) {
+    if (!event.target.closest('.member-results') && !event.target.closest('input') && !event.target.closest('button')) {
+        document.getElementById('teacher_results').style.display = 'none';
+    }
+});
+</script>
+{% endblock %} 
